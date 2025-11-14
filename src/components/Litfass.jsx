@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { Decal, useGLTF, useTexture, Edges } from '@react-three/drei';
 import { useSpring, animated } from '@react-spring/three';
 import { useControls, folder } from 'leva';
+import { SceneContext } from '../contexts/SceneContext';
 
 const AnimatedDecal = animated(Decal);
 
-export function Litfass({onPosterClick, onHoverChange, ...props }) {
+export function Litfass({ onHoverChange, ...props }) {
+  const { setSelectedPosterIndex } = useContext(SceneContext);
   const textures = [
     useTexture("/flyers/AccessAbility.png"),
     useTexture("/flyers/project02.png"),
@@ -61,6 +63,18 @@ export function Litfass({onPosterClick, onHoverChange, ...props }) {
     }),
   });
 
+  // Create POSTER_PROPERTIES array that maps to controls
+  const POSTER_PROPERTIES = [
+    { position: controls.position1, rotation: controls.rotation1 },
+    { position: controls.position2, rotation: controls.rotation2 },
+    { position: controls.position3, rotation: controls.rotation3 },
+    { position: controls.position4, rotation: controls.rotation4 },
+    { position: controls.position5, rotation: controls.rotation5 },
+    { position: controls.position6, rotation: controls.rotation6 },
+    { position: controls.position7, rotation: controls.rotation7 },
+    { position: controls.position8, rotation: controls.rotation8 },
+  ];
+
   // Create separate springs for each poster
   const [springs] = useState(
     textures.map(() => 
@@ -75,12 +89,7 @@ export function Litfass({onPosterClick, onHoverChange, ...props }) {
   );
 
   const handleClickEvent = (index) => () => {
-    const { position, rotation } = getPosterProperties(index);
-    onPosterClick({
-      posterIndex: index,
-      position,
-      rotation
-    });
+    setSelectedPosterIndex(index);
   };
 
   const handlePointerEnter = (index) => () => {
@@ -100,53 +109,13 @@ export function Litfass({onPosterClick, onHoverChange, ...props }) {
   }
 
   const getPosterProperties = (index) => {
-    switch (index) {
-      case 0:
-        return {
-          position: controls.position1,
-          rotation: controls.rotation1
-        };
-      case 1:
-        return {
-          position: controls.position2,
-          rotation: controls.rotation2
-        };
-      case 2:
-        return {
-          position: controls.position3,
-          rotation: controls.rotation3
-        };
-      case 3:
-        return {
-          position: controls.position4,
-          rotation: controls.rotation4
-        };
-      case 4:
-        return {
-          position: controls.position5,
-          rotation: controls.rotation5
-        };
-      case 5:
-        return {
-          position: controls.position6,
-          rotation: controls.rotation6
-        };
-      case 6:
-        return {
-          position: controls.position7,
-          rotation: controls.rotation7
-        };
-      case 7:
-        return {
-          position: controls.position8,
-          rotation: controls.rotation8
-        };
-      default:
-        return {
-          position: [0, 0, 1],
-          rotation: [0, 0, 0]
-        };
+    if (index >= 0 && index < POSTER_PROPERTIES.length) {
+      return POSTER_PROPERTIES[index];
     }
+    return {
+      position: [0, 0, 1],
+      rotation: [0, 0, 0]
+    };
   }
 
   return (

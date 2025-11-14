@@ -1,20 +1,25 @@
 import { Grid, Environment, OrbitControls, PerspectiveCamera } from "@react-three/drei";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo, useContext } from "react";
 import { useSpring, animated } from "@react-spring/three";
 import { Litfass } from "./Litfass";
 import { Vector3 } from "three";
 import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
+import { SceneContext } from "../contexts/SceneContext";
 
 const AnimatedPerspectiveCamera = animated(PerspectiveCamera);
 
-export const Experience = ({ onPosterClick }) => {
+export const Experience = () => {
+  const { selectedPosterIndex } = useContext(SceneContext);
   const orbitRef = useRef();
   const cameraRef = useRef();
   const objectRef = useRef();
   const [isHovered, setIsHovered] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isZoomedIn, setIsZoomedIn] = useState(false);
+  
+  // Reuse Vector3 object to avoid creating new instances every frame
+  const cameraPosVector = useMemo(() => new Vector3(), []);
 
   // Animation settings
   const ANIMATION_SETTINGS = {
@@ -85,21 +90,43 @@ export const Experience = ({ onPosterClick }) => {
     }
   }));
 
-  const handlePosterClick = (content) => {
-    const posterPosition = new Vector3(...content.position);
-    const posterRotationY = content.rotation[1];
+  // Helper function to get poster properties (matching Litfass logic)
+  const getPosterProperties = (index) => {
+    // Default poster positions and rotations (matching Litfass defaults)
+    const defaultProperties = [
+      { position: [0.0, 1, 1.0], rotation: [0.0, 0.0, 0.0] },
+      { position: [0.9, -0.6, -0.5], rotation: [0.0, 2.0, 0.0] },
+      { position: [-0.9, -0.6, -0.5], rotation: [0.0, -2.1, 0.0] },
+      { position: [-0.5, -0.6, 0.8], rotation: [0.0, -0.7, 0.0] },
+      { position: [0.7, -0.4, 0.8], rotation: [0.0, 0.7, 0.0] },
+      { position: [0.8, 1, 0.0], rotation: [0.0, 1.5, 0.0] },
+      { position: [0.0, 0.8, -1.0], rotation: [0.0, 3.1, 0.0] },
+      { position: [-0.8, 0.8, 0.0], rotation: [0.0, -1.5, 0.0] },
+    ];
     
-    if (!isZoomedIn) {
-      // Zoom in with offset target
+    if (index >= 0 && index < defaultProperties.length) {
+      return defaultProperties[index];
+    }
+    return { position: [0, 0, 1], rotation: [0, 0, 0] };
+  };
+
+  // Handle camera zoom when selectedPosterIndex changes
+  useEffect(() => {
+    if (selectedPosterIndex !== null) {
+      const posterProps = getPosterProperties(selectedPosterIndex);
+      const posterPosition = new Vector3(...posterProps.position);
+      const posterRotationY = posterProps.rotation[1];
+      
+      // Zoom in to the selected poster (handles both initial zoom and switching between posters)
       api.start({
         to: {
           cameraPosition: [
-            CAMERA_SETTINGS.zoomed.targetOffset, // Match camera x-position to target offset
+            CAMERA_SETTINGS.zoomed.targetOffset,
             posterPosition.y, 
             CAMERA_SETTINGS.zoomed.distance
           ],
           orbitTarget: [
-            CAMERA_SETTINGS.zoomed.targetOffset, // Offset the look-at point
+            CAMERA_SETTINGS.zoomed.targetOffset,
             posterPosition.y, 
             0
           ],
@@ -111,10 +138,8 @@ export const Experience = ({ onPosterClick }) => {
         }
       });
       setIsZoomedIn(true);
-      // Call the parent's onPosterClick
-      onPosterClick(content);
     } else {
-      // Reset to default view with possibly different animation settings
+      // Reset to default view when no poster is selected
       api.start({
         to: {
           cameraPosition: CAMERA_SETTINGS.default.position,
@@ -122,16 +147,13 @@ export const Experience = ({ onPosterClick }) => {
           objectRotation: [0, 0, 0],
         },
         config: {
-          // You can use different settings for zooming out
-          tension: ANIMATION_SETTINGS.spring.tension * 0.8, // slower zoom-out
+          tension: ANIMATION_SETTINGS.spring.tension * 0.8,
           friction: ANIMATION_SETTINGS.spring.friction,
-          // or use duration
-          // duration: 1200, // slower zoom-out
         }
       });
       setIsZoomedIn(false);
     }
-  };
+  }, [selectedPosterIndex, api]);
 
   useEffect(() => {
     if (orbitRef.current) {
@@ -146,10 +168,13 @@ export const Experience = ({ onPosterClick }) => {
     if (orbitRef.current && cameraRef.current) {
       if (isAnimating) {
         const target = orbitTarget.get();
-        const cameraPos = new Vector3(...cameraPosition.get());
+        const cameraPosArray = cameraPosition.get();
+        
+        // Reuse Vector3 object by setting its values
+        cameraPosVector.set(cameraPosArray[0], cameraPosArray[1], cameraPosArray[2]);
         
         // Adjust lerp factor to control camera smoothing speed
-        cameraRef.current.position.lerp(cameraPos, ANIMATION_SETTINGS.camera.lerpFactor);
+        cameraRef.current.position.lerp(cameraPosVector, ANIMATION_SETTINGS.camera.lerpFactor);
         orbitRef.current.target.set(target[0], target[1], target[2]);
       }
 
@@ -182,7 +207,7 @@ export const Experience = ({ onPosterClick }) => {
         rotation={objectRotation.to((x, y, z) => [x, y, z])}
         position={[0, 0, 0]}
       >
-        <Litfass onPosterClick={handlePosterClick} onHoverChange={setIsHovered} />
+        <Litfass onHoverChange={setIsHovered} />
       </animated.group>
         
       <Grid position={[0, -2, 0]} args={gridSize} {...gridConfig} />
